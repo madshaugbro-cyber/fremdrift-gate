@@ -1,0 +1,25 @@
+[project]
+name = "fremdrift-gate"
+version = "0.3.4"
+description = "Structure-first, admissibility-gated language systems: data test but never ground."
+readme = "README.md"
+license = { text = "MIT" }
+authors = [{ name = "Mads Haugbro" }]
+requires-python = ">=3.10"
+dependencies = []
+classifiers = [
+  "Programming Language :: Python :: 3",
+  "License :: OSI Approved :: MIT License",
+  "Operating System :: OS Independent",
+  "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
+
+[project.scripts]
+fremdrift-gate = "fremdrift_gate.cli:main"
+
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = ["fremdrift_gate"]
