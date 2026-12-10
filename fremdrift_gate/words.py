@@ -59,3 +59,18 @@ def all_present(needed: set[str], pool: set[str]) -> list[str]:
 
 def sentences(text: str) -> list[str]:
     return [s.strip() for s in re.split(r"(?<=[.!?])\s+|\n+", text or "") if s.strip()]
+
+
+_PRONOUN = {
+    **{w: "<subject>" for w in ("i", "he", "she", "you", "they", "we")},
+    **{w: "<object>" for w in ("me", "him", "them", "us")},
+    **{w: "<possessive>" for w in ("my", "his", "her", "your", "their", "our", "mine")},
+}
+
+
+def tokens(text: str) -> list[str]:
+    """Word tokens in order, lowercased, with personal pronouns reduced to their role.
+
+    A restatement that only shifts the speaker (my -> his, I -> he) keeps its tokens.
+    """
+    return [_PRONOUN.get(w, w) for w in (m.lower() for m in _WORD.findall(text or ""))]

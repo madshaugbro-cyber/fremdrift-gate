@@ -9,7 +9,8 @@ These channels are deterministic and outside the model:
   renderer cannot pass this by sounding plausible, or by attaching a real
   quote to a claim the quote does not support. It also tests whether a
   declared source responds to an operation before U is admitted.
-- ComputeChannel: evaluates arithmetic exactly.
+- ComputeChannel: evaluates arithmetic outside the model and checks the asserted
+  result within a floating-point tolerance.
 - ProbeChannel: blind probes with the expected move withheld until scoring.
 """
 from __future__ import annotations
@@ -79,7 +80,8 @@ _OPS = {
 
 
 class ComputeChannel:
-    """Exact arithmetic. No names, no calls: only numbers and operators."""
+    """Arithmetic outside the model. No names, no calls: only numbers and operators.
+    Results are compared within a floating-point tolerance."""
 
     @staticmethod
     def evaluate(expr: str) -> float:

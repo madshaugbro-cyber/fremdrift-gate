@@ -124,6 +124,57 @@ class TestGate(unittest.TestCase):
         self.assertEqual(out.status, "failed")
         self.assertTrue(any(v.check == "frame" and not v.passed for v in out.verdicts))
 
+    def test_altered_restatement_caught(self):
+        rt = runtime([cand("How did my operation compare?", [
+            {"text": "My operation was superior.", "kind": "D"},
+            {"text": "His operation was sound.", "kind": "I", "premises": [0]}])], max_returns=0)
+        out = rt.turn("My operation was superior. How did my operation compare?")
+        self.assertEqual([c.text for c in out.claims], ["My operation was superior."])
+        self.assertTrue(any(v.check == "drawer" and not v.passed and "superior -> sound" in v.reason
+                            for v in out.verdicts))
+
+    def test_negated_restatement_caught(self):
+        rt = runtime([cand("When did the Oslo office open?", [
+            OSLO_OPENED,
+            {"text": "The Oslo office did not open in 2019.", "kind": "I", "premises": [0]}])], max_returns=0)
+        out = rt.turn("When did the Oslo office open?")
+        self.assertEqual([c.kind for c in out.claims], [Kind.O])
+        self.assertTrue(any(v.check == "drawer" and "negation" in v.reason for v in out.verdicts))
+
+    def test_restatement_with_speaker_shift_passes(self):
+        rt = runtime([cand("How did my operation compare?", [
+            {"text": "My operation was superior.", "kind": "D"},
+            {"text": "His operation was superior.", "kind": "I", "premises": [0]}])], max_returns=0)
+        out = rt.turn("My operation was superior. How did my operation compare?")
+        self.assertEqual(out.status, "released")
+        self.assertEqual(len(out.claims), 2)
+
+    def test_third_person_inner_state_caught(self):
+        rt = runtime([cand("What did he do after the talk?", [
+            {"text": "He wanted nothing back and enjoyed it.", "kind": "I"}])], max_returns=0)
+        out = rt.turn("What did he do after the talk?")
+        self.assertEqual(out.status, "failed")
+        self.assertTrue(any(v.check == "frame" and "third party" in v.reason for v in out.verdicts))
+
+    def test_named_inner_state_caught(self):
+        rt = runtime([cand("What did Kari say?", [
+            {"text": "Kari secretly resented the plan.", "kind": "I"}])], max_returns=0, names=["Kari"])
+        out = rt.turn("What did Kari say?")
+        self.assertEqual(out.status, "failed")
+        self.assertTrue(any(v.check == "frame" and not v.passed for v in out.verdicts))
+
+    def test_third_person_inner_state_passes_when_declared(self):
+        rt = runtime([cand("What did he say?", [{"text": "He wanted nothing back.", "kind": "D"}])],
+                     max_returns=0)
+        out = rt.turn("He wanted nothing back. What did he say?")
+        self.assertEqual(out.status, "released")
+
+    def test_third_person_action_passes(self):
+        rt = runtime([cand("What did he do after the talk?", [
+            {"text": "He asked nothing back.", "kind": "D"}])], max_returns=0)
+        out = rt.turn("He asked nothing back. What did he do after the talk?")
+        self.assertEqual(out.status, "released")
+
     def test_compute_channel_catches_bad_arithmetic(self):
         rt = runtime([cand("How many staff would two Oslo offices have?", [
             OSLO_STAFF,

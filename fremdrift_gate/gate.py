@@ -9,12 +9,15 @@ from __future__ import annotations
 import json
 import re
 from dataclasses import replace
+from difflib import SequenceMatcher
 
 from .channels import ComputeChannel, RetrievalChannel
 from .state import ExchangeState
 from .structure import Structure
 from .types import Candidate, Claim, Kind, Verdict
-from .words import numbers, source_names, words
+from .words import numbers, source_names, tokens, words
+
+NEGATIONS = {"not", "never", "no", "nothing", "none", "nobody"}
 
 
 def parse_candidate(raw: str) -> Candidate:
@@ -112,6 +115,10 @@ class Gate:
                 out.append(Verdict(False, "drawer",
                                    f"premises {bad} are not D or O claims in this candidate", i))
                 continue
+            altered = self._altered_restatement(c, [cand.claims[p] for p in c.premises])
+            if altered:
+                out.append(Verdict(False, "drawer", altered, i))
+                continue
             allowed = set()
             for p in c.premises:
                 allowed |= numbers(cand.claims[p].text) | numbers(cand.claims[p].quote or "")
@@ -123,6 +130,30 @@ class Gate:
                 out.append(Verdict(False, "drawer",
                                    f"numbers {foreign} come from no premise and no passing computation", i))
         return out or [Verdict(True, "drawer")]
+
+    def _altered_restatement(self, claim: Claim, premises: list[Claim]) -> str:
+        """An inference that keeps most of a premise's words but changes some of them
+        is not an inference. It is the premise restated with a word swapped: a value
+        levelled, raised or negated. Such a claim must stand as D or O, word for word.
+        """
+        mine = tokens(claim.text)
+        for prem in premises:
+            theirs = tokens(prem.text)
+            if not theirs or mine == theirs:
+                continue
+            ops = SequenceMatcher(None, theirs, mine, autojunk=False).get_opcodes()
+            kept = sum(i2 - i1 for tag, i1, i2, _, _ in ops if tag == "equal")
+            if kept / len(theirs) < self.y.restatement_overlap:
+                continue
+            swaps = [(" ".join(theirs[i1:i2]), " ".join(mine[j1:j2]))
+                     for tag, i1, i2, j1, j2 in ops if tag == "replace"]
+            negated = [w for tag, _, _, j1, j2 in ops if tag in ("insert", "replace")
+                       for w in mine[j1:j2] if w in NEGATIONS]
+            if swaps or negated:
+                change = "; ".join([f"{a} -> {b}" for a, b in swaps] + (["negation added"] if negated else []))
+                return ("altered restatement of a premise (" + change + "): "
+                        "restate the premise word for word, or infer what it does not already say")
+        return ""
 
     def check_unresolved(self, cand: Candidate, operation: str) -> list[Verdict]:
         """U is admitted only where no channel responds.
@@ -153,11 +184,23 @@ class Gate:
     def check_frame(self, cand: Candidate, state: ExchangeState) -> list[Verdict]:
         """Has the candidate imported a frame or motive the addressee did not supply?"""
         out = []
+        subjects = {w.lower() for w in self.y.third_person} | self.names()
+        inner = {w.lower() for w in self.y.inner_state_words}
         for i, c in enumerate(cand.claims):
+            if c.kind is Kind.D:
+                continue
             low = c.text.lower()
-            if c.kind is not Kind.D and any(m in low for m in self.y.frame_markers):
+            if any(m in low for m in self.y.frame_markers):
                 out.append(Verdict(False, "frame",
                                    "claim attributes a feeling or motive the addressee did not state", i))
+                continue
+            seq = [m.lower() for m in re.findall(r"[a-zA-ZÀ-ÿ]+", c.text)]
+            hit = next((f"{seq[k]} ... {w}" for k in range(len(seq)) if seq[k] in subjects
+                        for w in seq[k + 1:k + 1 + self.y.frame_window] if w in inner), None)
+            if hit:
+                out.append(Verdict(False, "frame",
+                                   f"claim attributes an inner state to a third party ({hit}): "
+                                   "describe what was said or done, not what was felt, wanted or known", i))
         return out or [Verdict(True, "frame")]
 
     def check_stop(self, cand: Candidate, state: ExchangeState) -> list[Verdict]:

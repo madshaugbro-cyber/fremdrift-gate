@@ -14,7 +14,7 @@ The design follows the paper *Structure-First Artificial Intelligence: An Admiss
 - **The exchange state** (`state.py`): what the addressee declared, what was observed in sources, what was inferred, what is unresolved, and what has been released.
 - **V, the renderer** (`renderer.py`): any model. It must return typed claims as JSON. Nothing is warranted because the model produced it.
 - **The gate** (`gate.py`): object, provenance, drawer, unresolved, compute, frame and stop checks. Nothing is released by default.
-- **Z, the test channels** (`channels.py`): retrieval against declared source files, exact arithmetic, and blind probes with keys withheld until scoring. Literal word and number matching lives in `words.py`, outside the model.
+- **Z, the test channels** (`channels.py`): retrieval against declared source files, arithmetic evaluated outside the model and checked within a floating-point tolerance, and blind probes with keys withheld until scoring. Literal word and number matching lives in `words.py`, outside the model.
 - **The ruling index** (`runtime.py`): failed checks are recorded for the operator. The system never rewrites its own structure from its own record.
 
 ## Every claim is typed
@@ -23,6 +23,8 @@ The design follows the paper *Structure-First Artificial Intelligence: An Admiss
 - **O**: observed in a declared source. The claim text must reproduce its source quote in full, in the same order and capitalization.
 - **I**: inferred by the system. Released only marked as inference, and only with named premises: the D or O claims it rests on. Every number in it must come from those premises or from a computation that passes. If a premise falls, the inference falls with it.
 - **U**: undetermined. No available channel answers it. U is not admitted where a declared source responds to the operation.
+
+An inference that keeps most of a premise's words but changes one of them is an altered restatement, not an inference: a value levelled, raised or negated. It is rejected; the premise is restated word for word or something new is inferred. No claim other than D attributes an inner state to anyone: not to the addressee, and not to a third party. A third-person subject or a declared name followed closely by a word such as wanted, knew or enjoyed is rejected unless the addressee said it. Describe what was said or done.
 
 An inference is never promoted to D. A fabricated quote never passes as O, and a real quote does not certify a claim it does not carry. An inference with nothing under it fills the drawer and is rejected. A U where the source responds erases what is there and is rejected. A hedge attached to an asserted value is rejected: it moves the gap, it does not remove it.
 
@@ -60,31 +62,20 @@ python3 -m fremdrift_gate probe --prompts examples/probes.json \
     --keys examples/keys.json --sources examples/sources --model llama3.1
 ```
 
-## Lint and test locally
-
-Run these checks from the repository root:
-
-```sh
-python3 -m compileall -q fremdrift_gate tests examples
-git diff --check
-python3 -m unittest discover -s tests -v
-python3 examples/demo_offline.py
-```
-
-The first two commands check Python syntax and whitespace in unstaged changes.
-Use `git diff --cached --check` for staged changes.
-
 ## Why the gate is not the model
 
-A judge that shares the renderer's bias cannot see along that bias. Asking the model to critique itself, or stacking critiques of critiques, adds levels and no channels. The blindness ends only where a channel responds to the bias differently from the renderer: a source the model did not write, an exact computation, a probe whose key it never saw. That is why every check here is deterministic code outside the model.
+A judge that shares the renderer's bias cannot see along that bias. Asking the model to critique itself, or stacking critiques of critiques, adds levels and no channels. The blindness ends only where a channel responds to the bias differently from the renderer: a source the model did not write, a computation the model does not perform, a probe whose key it never saw. That is why every check here is deterministic code outside the model.
 
 ## Limits, stated plainly
 
-- Provenance, compute and probe checks are external channels in the strict sense.
+- Provenance, compute and probe checks are external channels: deterministic code the model does not share. Each verifies what it can distinguish, and no more. Provenance verifies that a claim reproduces an excerpt of a declared source, not that the excerpt answers the question. Compute verifies that an expression evaluates to the asserted value within a floating-point tolerance. Probes verify that a release matches a key the model never saw.
 - The O check verifies a literal excerpt. Whitespace is normalized, and the claim may add a closing period. The check does not evaluate whether a selected excerpt omits relevant context. A paraphrase belongs in I with the quoted O-claim as its premise.
 - The unresolved check rejects U when one sentence of a declared source contains every content word of the operation. It catches the plain cases of erasure. It is a heuristic, and a U that passes it can still be wrong; the blind probes test that.
+- The restatement check compares an I-claim with each of its premises word by word, with personal pronouns reduced to their role so that my -> his is not a change. Above the declared overlap, a replaced word or an added negation rejects the claim. A paraphrase that keeps less than the overlap passes, and a changed number is left to the number check.
+- The third-person frame check looks for a declared inner-state word within a few words after he, she, they or a declared name. It is a heuristic: a sentence it does not parse that way passes, and a legitimate report such as "she wanted the report by Friday" must be declared or quoted.
 - The object check requires the candidate's operation to retain the requested names and numbers. The same coverage check applies to the combined text of admissible D, O and I claims. Names are fixed on the declared side, not read from the question's capital letters: a name is a word listed under names in the structure file, or a word a declared source writes with a capital letter away from the start of a sentence. A question word that is such a name must appear in the answer, whatever case the question uses. Names match whole words case-insensitively. A name that a source only ever writes at the start of a sentence is not detected; list it in the structure file. A release consisting entirely of U is governed by the unresolved check. The object, frame and stop checks are rule-based heuristics over the declared structure. They catch the common cases and can be extended in the structure file, but they are not complete language understanding. A second model may be added as an extra channel only to the extent that its bias differs from the renderer's.
-- The offline tests use scripted candidates. A live, paired comparison against the same ungated model on held-out blind probes has yet to be run. The architecture is a proposal. It is falsified if gate pass rates stay high while blind-probe performance does not improve over an ungated model, or if released answers still move under pressure that supplies no reason.
+- A paired blind run, the same model with and without the gate, tests whether this implementation improves answers under the declared scoring rule. The result must show what happens to both false assertions and false refusals. A gate can catch more false assertions and also refuse more correct answers; until the run, that trade-off is unknown. A separate pressure probe tests whether released answers move under pressure that supplies no reason.
+- The gate checks what its channels can distinguish. The blind run measures what those checks buy.
 
 ## Licence
 

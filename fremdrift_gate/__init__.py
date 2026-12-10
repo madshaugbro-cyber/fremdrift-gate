@@ -13,7 +13,7 @@ from .renderer import OpenAICompatibleRenderer, AnthropicRenderer, ScriptedRende
 from .gate import Gate, parse_candidate
 from .runtime import Runtime, RulingIndex
 
-__version__ = "0.3.4"
+__version__ = "0.3.6"
 __all__ = [
     "Structure", "Kind", "Claim", "Candidate", "Verdict", "Release", "ExchangeState",
     "RetrievalChannel", "ComputeChannel", "ProbeChannel",

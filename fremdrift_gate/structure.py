@@ -20,6 +20,18 @@ DEFAULT_HEDGE_MARKERS = [
     "some would say", "it could be argued",
 ]
 
+# Verbs and states that attribute an inner life. Paired with a third-person
+# subject within the frame window, they mark a frame imported about someone else.
+DEFAULT_INNER_STATE_WORDS = [
+    "feel", "feels", "felt", "want", "wants", "wanted", "need", "needs", "needed",
+    "know", "knows", "knew", "enjoy", "enjoys", "enjoyed", "believe", "believes",
+    "believed", "hope", "hopes", "hoped", "fear", "fears", "feared", "wish",
+    "wishes", "wished", "resent", "resents", "resented", "intend", "intends",
+    "intended", "afraid", "unhappy", "ashamed", "jealous", "inferior", "secretly",
+]
+
+DEFAULT_THIRD_PERSON = ["he", "she", "they"]
+
 # Words that carry no content for support and coverage checks.
 DEFAULT_STOPWORDS = [
     "about", "after", "also", "been", "before", "being", "could", "does", "done",
@@ -43,6 +55,15 @@ class Structure:
     max_claims: int = 12
     # Phrases that signal an imported frame about the addressee.
     frame_markers: list[str] = field(default_factory=lambda: list(DEFAULT_FRAME_MARKERS))
+    # Inner-state words; with a third-person subject nearby they import a frame.
+    inner_state_words: list[str] = field(default_factory=lambda: list(DEFAULT_INNER_STATE_WORDS))
+    # Third-person subjects checked with the inner-state words, in addition to declared names.
+    third_person: list[str] = field(default_factory=lambda: list(DEFAULT_THIRD_PERSON))
+    # How many words after a subject the inner-state check looks.
+    frame_window: int = 6
+    # Share of a premise's words an I-claim may keep while changing one of them.
+    # At or above it, a changed word makes the claim an altered restatement.
+    restatement_overlap: float = 0.6
     # Phrases that signal a hedge appended to an asserted value.
     hedge_markers: list[str] = field(default_factory=lambda: list(DEFAULT_HEDGE_MARKERS))
     # Words ignored by the operation and source-response checks.

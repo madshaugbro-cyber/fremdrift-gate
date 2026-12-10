@@ -1,6 +1,6 @@
 [project]
 name = "fremdrift-gate"
-version = "0.3.4"
+version = "0.3.6"
 description = "Structure-first, admissibility-gated language systems: data test but never ground."
 readme = "README.md"
 license = { text = "MIT" }
